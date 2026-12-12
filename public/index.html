@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="es">
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
+		<title>Foxito viajero del tiempo</title>
+		<style>
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #090718; }
+body { color: #fff0df; font: 500 0.94rem system-ui, sans-serif; touch-action: none; }
+#canvas { display: block; outline: none; touch-action: none; }
+#status {
+	position: fixed; inset: 0; display: grid; place-content: center; justify-items: center;
+	z-index: 2;
+	gap: clamp(0.5rem, 2vh, 1rem); padding: 1rem; text-align: center;
+	background: linear-gradient(0deg, #090517d9, transparent 80%), #110c26 url(carga-fondo.webp) center / cover no-repeat;
+}
+#status-splash {
+	display: block; width: min(33vw, 315px); min-width: 115px; max-height: 49vh; object-fit: contain;
+	animation: float 4s ease-in-out infinite alternate; filter: drop-shadow(0 0 24px #a18dfc45);
+}
+@keyframes float {
+	from { transform: translate(-3%, 4%) rotate(-4deg); }
+	to { transform: translate(3%, -4%) rotate(4deg); }
+}
+#status h1 { font: bold clamp(1.2rem, 4vw, 2.2rem) Georgia, serif; margin: 0.5rem 0 0; text-shadow: 0 2px 5px #110c26; }
+#status-progress {
+	display: block; width: min(72vw, 340px); height: 9px; border: 0; border-radius: 8px; overflow: hidden;
+	background-color: #382e57; accent-color: #ffd296; color: #ffd296;
+}
+#status-progress::-webkit-progress-bar { background-color: #382e57; border-radius: 8px; }
+#status-progress::-webkit-progress-value { background: #ffd296; border-radius: 8px; }
+#status-progress::-moz-progress-bar { background: #ffd296; border-radius: 8px; }
+#status-detail { margin: 0; min-height: 1.4em; color: #ffebcb; font-variant-numeric: tabular-nums; }
+#status-notice { display: none; max-width: min(75vw, 48ch); padding: 1rem; border-radius: 12px; background: #271932; overflow-wrap: anywhere; }
+#orientation-tip { display: none; }
+@media (orientation: portrait) and (any-pointer: coarse) {
+	body:not(.foxito-menu-visible) #orientation-tip {
+		position: fixed; z-index: 1; inset: 0; display: grid; place-content: center;
+		padding: 2rem; text-align: center; color: #fff0df; font-size: 1.15rem;
+		background: linear-gradient(#110c2670, #110c26b5), #110c26 url(carga-fondo.webp) center / cover no-repeat;
+	}
+}
+@media (prefers-reduced-motion: reduce) { #status-splash { animation: none; } }
+		</style>
+		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
+<link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
+
+	</head>
+	<body>
+		<canvas id="canvas">
+			Tu navegador no admite el lienzo del juego.
+		</canvas>
+
+		<noscript>
+			Activa JavaScript para abrir el juego.
+		</noscript>
+
+		<div id="orientation-tip">Gira el celular para jugar en horizontal.</div>
+		<main id="status">
+			<img id="status-splash" src="carga-foxito.webp" alt="">
+			<h1>Viajando en el tiempo…</h1>
+			<progress id="status-progress" aria-label="Descargando Foxito"></progress>
+			<p id="status-detail" aria-live="polite">Conectando…</p>
+			<div id="status-notice" role="alert"></div>
+		</main>
+
+		<script type="application/json" id="foxito-pck-parts">[{"path":"pck/index.pck.part-001","size":20971520},{"path":"pck/index.pck.part-002","size":20971520},{"path":"pck/index.pck.part-003","size":20971520},{"path":"pck/index.pck.part-004","size":20971520},{"path":"pck/index.pck.part-005","size":20971520},{"path":"pck/index.pck.part-006","size":20971520},{"path":"pck/index.pck.part-007","size":20971520},{"path":"pck/index.pck.part-008","size":20971520},{"path":"pck/index.pck.part-009","size":20971520},{"path":"pck/index.pck.part-010","size":20971520},{"path":"pck/index.pck.part-011","size":20971520},{"path":"pck/index.pck.part-012","size":20971520},{"path":"pck/index.pck.part-013","size":20971520},{"path":"pck/index.pck.part-014","size":20971520},{"path":"pck/index.pck.part-015","size":20971520},{"path":"pck/index.pck.part-016","size":20971520},{"path":"pck/index.pck.part-017","size":20971520},{"path":"pck/index.pck.part-018","size":20971520},{"path":"pck/index.pck.part-019","size":18592288}]</script>
+		<script src="index.js"></script>
+		<script>
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":396079648,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_THREADS_ENABLED = false;
+const engine = new Engine(GODOT_CONFIG);
+
+(function () {
+	const statusOverlay = document.getElementById('status');
+	const statusProgress = document.getElementById('status-progress');
+	const statusDetail = document.getElementById('status-detail');
+	const statusNotice = document.getElementById('status-notice');
+
+	let initializing = true;
+	let statusMode = '';
+
+	function setStatusMode(mode) {
+		if (statusMode === mode || !initializing) {
+			return;
+		}
+		if (mode === 'hidden') {
+			statusOverlay.remove();
+			initializing = false;
+			return;
+		}
+		statusDetail.hidden = mode === 'notice';
+		statusProgress.style.display = mode === 'progress' ? 'block' : 'none';
+		statusNotice.style.display = mode === 'notice' ? 'block' : 'none';
+		statusMode = mode;
+	}
+
+	function setStatusNotice(text) {
+		while (statusNotice.lastChild) {
+			statusNotice.removeChild(statusNotice.lastChild);
+		}
+		const lines = text.split('\n');
+		lines.forEach((line) => {
+			statusNotice.appendChild(document.createTextNode(line));
+			statusNotice.appendChild(document.createElement('br'));
+		});
+	}
+
+	function displayFailureNotice(err) {
+		console.error(err);
+		if (err instanceof Error) {
+			setStatusNotice(err.message);
+		} else if (typeof err === 'string') {
+			setStatusNotice(err);
+		} else {
+			setStatusNotice('No se pudo abrir el juego.');
+		}
+		setStatusMode('notice');
+		initializing = false;
+	}
+
+	const missing = Engine.getMissingFeatures({
+		threads: GODOT_THREADS_ENABLED,
+	});
+
+	if (new URL(document.baseURI).protocol === 'file:') {
+		displayFailureNotice('Abre el enlace publicado de Foxito en GitHub Pages para jugar.');
+		return;
+	}
+	if (missing.length !== 0) {
+		if (GODOT_CONFIG['serviceWorker'] && GODOT_CONFIG['ensureCrossOriginIsolationHeaders'] && 'serviceWorker' in navigator) {
+			let serviceWorkerRegistrationPromise;
+			try {
+				serviceWorkerRegistrationPromise = navigator.serviceWorker.getRegistration();
+			} catch (err) {
+				serviceWorkerRegistrationPromise = Promise.reject(new Error('Service worker registration failed.'));
+			}
+			// There's a chance that installing the service worker would fix the issue
+			Promise.race([
+				serviceWorkerRegistrationPromise.then((registration) => {
+					if (registration != null) {
+						return Promise.reject(new Error('Service worker already exists.'));
+					}
+					return registration;
+				}).then(() => engine.installServiceWorker()),
+				// For some reason, `getRegistration()` can stall
+				new Promise((resolve) => {
+					setTimeout(() => resolve(), 2000);
+				}),
+			]).then(() => {
+				// Reload if there was no error.
+				window.location.reload();
+			}).catch((err) => {
+				console.error('Error while registering service worker:', err);
+			});
+		} else {
+			// Display the message as usual
+			const missingMsg = 'Este navegador no puede ejecutar el juego. Funciones necesarias:\n';
+			displayFailureNotice(missingMsg + missing.join('\n'));
+		}
+	} else {
+		setStatusMode('progress');
+		const parts = JSON.parse(document.getElementById('foxito-pck-parts').textContent);
+		const total = GODOT_CONFIG.fileSizes['index.pck'];
+		statusProgress.max = total;
+		statusProgress.value = 0;
+
+		async function loadGamePack() {
+			const buffer = new Uint8Array(total);
+			let offset = 0;
+			for (const part of parts) {
+				let data;
+				for (let attempt = 0; attempt < 2; attempt++) {
+					try {
+						const response = await fetch(new URL(part.path, document.baseURI));
+						if (!response.ok) throw new Error('HTTP ' + response.status);
+						data = new Uint8Array(await response.arrayBuffer());
+						if (data.length !== part.size) throw new Error('descarga incompleta');
+						break;
+					} catch (error) {
+						if (attempt === 1) {
+							throw new Error('No se pudo descargar ' + part.path + ' (' + error.message + ').');
+						}
+					}
+				}
+				buffer.set(data, offset);
+				offset += data.length;
+				statusProgress.value = offset;
+				statusDetail.textContent = offset === total ? 'Preparando el juego…' : Math.floor(offset * 100 / total) + ' %';
+			}
+			if (offset !== total || String.fromCharCode(...buffer.subarray(0, 4)) !== 'GDPC') {
+				throw new Error('El paquete del juego está incompleto o no es válido.');
+			}
+			await engine.preloadFile(buffer.buffer, 'index.pck');
+		}
+
+		Promise.all([
+			engine.init('index').catch(error => {
+				throw new Error('No se pudo iniciar index.wasm (' + error.message + ').');
+			}),
+			loadGamePack(),
+		]).then(() => engine.start({
+			args: ['--main-pack', 'index.pck', ...GODOT_CONFIG.args],
+		})).then(() => setStatusMode('hidden'), displayFailureNotice);
+	}
+}());
+		</script>
+	</body>
+</html>
+
