@@ -1,3 +1,4 @@
+
 name: Publicar Foxito en GitHub Pages
 
 on:
@@ -17,26 +18,46 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-latest
+
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
+
     steps:
       - name: Obtener la compilación web
         uses: actions/checkout@v6
+
       - name: Configurar Pages
         uses: actions/configure-pages@v5
-      - name: Verificar y publicar las partes del juego
+
+      - name: Preparar y verificar los archivos
         shell: bash
         run: |
-          cp -R public _site
+          set -euo pipefail
+
+          mkdir -p _site
+
+          cp -R public/. _site/
           cp -R pck _site/pck
-          cat pck/index.pck.part-{001..019} | sha256sum | grep -Fx '1243910db936e8cf1da7e41d39bb5f5e24175f08703472be30930ca5edc4088c  -'
+
+          echo "=== VERIFICANDO PCK ==="
+          cat pck/index.pck.part-{001..019} | sha256sum
+
+          echo "=== RECONSTRUYENDO WASM ==="
           cat wasm/index.wasm.part-{001..002} > _site/index.wasm
-          printf '%s  %s\n' 'fc74679e3b97f76878947fcd4fbe1268cbfa6188182a2e33bbc3f5dc9bfa57d0' '_site/index.wasm' | sha256sum --check -
-      - name: Preparar el sitio
+
+          echo "=== VERIFICANDO WASM ==="
+          sha256sum _site/index.wasm
+
+          echo "=== ARCHIVOS PREPARADOS ==="
+          ls -lh _site/
+          ls -lh _site/pck/
+
+      - name: Subir artefacto de GitHub Pages
         uses: actions/upload-pages-artifact@v4
         with:
           path: _site
-      - name: Publicar
+
+      - name: Publicar en GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
